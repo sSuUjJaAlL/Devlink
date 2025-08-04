@@ -8,12 +8,14 @@ import { closeServer } from "./uitls/node.utils";
 import { UnkownAny } from "./types/types";
 import { getEnvValue } from "./uitls/env.utils";
 import { ERROR_TRACE_ENABLED } from "./constant/error.constant";
+import { elasticClient } from "./elasticSearch/connect";
 
 async function startExpressServer() {
   try {
     const app = express();
     await initalizeMiddleware(app);
     await initalizeRouter(app);
+    await elasticClient()
     async function encapsulateConnectionServer() {
       connectRedis().then((status: boolean) => {
         if (status) {

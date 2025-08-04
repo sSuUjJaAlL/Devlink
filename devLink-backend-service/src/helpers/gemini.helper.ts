@@ -41,7 +41,7 @@ class GeminiHelper {
         const aiResponse = await model.generateContent(prompt);
         return aiResponse.response.text();
       } catch (err: UnkownAny) {
-        devLogger.error(`Error Generating the Response From the Generative AI`);
+        devLogger.error(`Error Generating the Response From the Generative AI ${err}`);
 
         devLogger.info(`Retrying the Count : ${retryCount}`);
 
