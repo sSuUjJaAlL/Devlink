@@ -39,13 +39,12 @@ import { savetoElastic } from "../elasticSearch/elastic.repository";
 import { Client } from "@elastic/elasticsearch";
 import { elasticClient } from "../elasticSearch/connect";
 
-
 async function uploadPostService(
   userId: string,
   payload: Partial<IPostPayload | any>
 ): Promise<IAPIResponse> {
   let postPayload = {} as any;
-  const elasticclient= await elasticClient()
+  const elasticclient = await elasticClient();
   const mongoCrudInstance = getMongoCrud();
   const languageInstances = getLanguageInstances();
   const selectQuery = await mongoCrudInstance.getSelect();
@@ -93,13 +92,18 @@ async function uploadPostService(
     }
   }
 
-  const {name,title,body}= payload
-  const payloadtoElastic= Object.freeze({
-    name:name,
-    title:title,
-    body:body
-  })
-  const sendtoElastic = await savetoElastic(payloadtoElastic,elasticclient as unknown as Client)
+  const { name, title, body } = payload;
+  const payloadtoElastic = Object.freeze({
+    name: name,
+    title: title,
+    body: body,
+    tags: "tags" in payload ? payload["tags"] : [],
+    code: code,
+  });
+  const sendtoElastic = await savetoElastic(
+    payloadtoElastic,
+    elasticclient as unknown as Client
+  );
 
   Object.assign(postPayload, {
     code: {
