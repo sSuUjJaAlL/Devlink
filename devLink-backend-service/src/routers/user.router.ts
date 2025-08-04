@@ -11,5 +11,10 @@ userRouter.get(
   verifyAuthToken as any,
   getUser as any
 );
+userRouter.post(
+  baseUserConfig["baseApi"],
+  verifyAuthToken as any,[]
 
+
+)
 export default userRouter;
