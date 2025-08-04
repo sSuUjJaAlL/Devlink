@@ -1,7 +1,1 @@
-const BodyPayload = ["name", "title", "body"];
-const PostIndex ='post-index'
-
-export{
-    BodyPayload,
-    PostIndex
-}
+export const BodyPayload = ["name", "title", "body"];
