@@ -159,11 +159,17 @@ async function getAllPostService(userId: string): Promise<IAPIResponse> {
       elasticrediKey as string
     );
 
+    const elasticPayload={
+    redisResult:JSON.parse(redisResponse as any),
+    elasticredisResult: JSON.parse(elasticredisResponse as any)
+  }
+
     return {
-      data: `Data from Mongo ${redisResponse as string}                                                 and Data from elastic_search ${elasticredisResponse as string }`,
+      data: elasticPayload,
       message: "The Response Fetches From the Redis ",
     };
   }
+  
 
 
 
