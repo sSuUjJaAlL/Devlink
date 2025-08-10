@@ -4,7 +4,9 @@ import devLogger from "../../../libs/logger.libs";
 async function generateAllPostKey(userId: string) {
   return `${userId}-allPost`;
 }
-
+async function generateAllPostKeyElastic(userId: string) {
+  return `${userId}-allPostElastic`;
+}
 async function generateUserPostKey(userId: string) {
   return `${userId}-userPost`;
 }
@@ -24,4 +26,4 @@ async function isRedisKeyExists(
   return redisKeyExists;
 }
 
-export { isRedisKeyExists, generateAllPostKey, generateUserPostKey };
+export { isRedisKeyExists, generateAllPostKey, generateUserPostKey,generateAllPostKeyElastic };

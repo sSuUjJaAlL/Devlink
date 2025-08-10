@@ -20,6 +20,7 @@ import {
 } from "../mapper/api.mapper";
 import {
   generateAllPostKey,
+  generateAllPostKeyElastic,
   generateUserPostKey,
   isRedisKeyExists,
 } from "../database/redis/keys/client.key";
@@ -35,9 +36,9 @@ import commentModel from "../database/mongodb/entities/comment.model";
 import { ILikeDislike } from "../interface/likeAndDisklike.interface";
 import { mappedStatus } from "../uitls/likeDislike.utils";
 import { DISLIKE, LIKE } from "../constant/likeDislike.constant";
-import { savetoElastic } from "../elasticSearch/elastic.repository";
+import { returnId, savetoElastic, searchfromElastic } from "../elasticSearch/elastic.repository";
 import { Client } from "@elastic/elasticsearch";
-import { elasticClient } from "../elasticSearch/connect";
+import { elasticClient} from "../elasticSearch/connect";
 
 async function uploadPostService(
   userId: string,
@@ -130,24 +131,41 @@ async function getAllPostService(userId: string): Promise<IAPIResponse> {
   const selectQuery = await mongoCrudInstances.getSelect();
   const getSetCommand = await redisCrudInstances.getSet();
 
+  const client = await elasticClient() 
+
+  
+  const redisKey = await generateAllPostKey(userId);
+  const elasticrediKey = await generateAllPostKeyElastic(userId);
+
   const redisKeyStatus = await isRedisKeyExists(
     redisClient as Redis,
-    userId as string
+    redisKey as string
   );
-  const redisKey = await generateAllPostKey(userId);
-  if (redisKeyStatus) {
+
+  const elasticRedisKeystatus= await isRedisKeyExists(
+    redisClient as Redis,
+    elasticrediKey as string
+  )
+
+  if (redisKeyStatus && elasticRedisKeystatus) {
     devLogger.info(`Redis Cache Hit....`);
 
     const redisResponse = await getSetCommand.getCommand(
       redisClient as Redis,
       redisKey as string
     );
+    const elasticredisResponse = await getSetCommand.getCommand(
+      redisClient as Redis,
+      elasticrediKey as string
+    );
 
     return {
-      data: JSON.parse(redisResponse as string),
-      message: "The Response Fetches From the Redis",
+      data: `Data from Mongo ${redisResponse as string}                                                 and Data from elastic_search ${elasticredisResponse as string }`,
+      message: "The Response Fetches From the Redis ",
     };
   }
+
+
 
   devLogger.info(`Redis Cache Miss`);
 
@@ -155,15 +173,24 @@ async function getAllPostService(userId: string): Promise<IAPIResponse> {
 
   const mappedResult = allPostMapper(allDatabaseResult);
 
+  const elasticresult= await returnId(client);
+
+  const saveResponseElastic = await getSetCommand.setCommand(
+    redisClient as Redis,
+    elasticrediKey,
+    JSON.stringify(elasticresult)
+  );
+
+
   const saveResponse = await getSetCommand.setCommand(
     redisClient as Redis,
     redisKey,
     JSON.stringify(mappedResult)
   );
 
-  if (saveResponse) {
+  if (saveResponse && saveResponseElastic) {
     devLogger.info(
-      `Payload ${JSON.stringify(saveResponse)} Saved on the Redis`
+      `Payload ${JSON.stringify(saveResponse && saveResponseElastic)} Saved on the Redis`
     );
   }
 
