@@ -23,6 +23,7 @@ async function createIndex(client: Client) {
           name: { type: "text" },
           title: { type: "text" },
           body: { type: "text" },
+          mongo_id: {type:"text"},
           tags: {
             type: "nested",
             properties: {

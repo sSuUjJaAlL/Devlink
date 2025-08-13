@@ -21,6 +21,10 @@ const postSchema = new mongoose.Schema({
     default: "active",
   },
 
+  elastic_id:{
+    type: String,
+  },
+
   isDeleted: {
     type: Boolean,
     default: false,

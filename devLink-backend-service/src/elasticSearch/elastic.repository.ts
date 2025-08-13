@@ -17,7 +17,7 @@ async function savetoElastic(
       ...payload,
     },
   });
-  devLogger.info("Payload Saved");
+  return saveResult
 }
 async function returnId(
   elasticClient:Client
@@ -47,18 +47,33 @@ async function returnId(
   }
 }
 
+async function returnid(
+  elasticClient:Client,
+  title:string
+){
+  const respone= elasticClient.search({
+    query:{
+      match:{
+        title:title
+
+      }
+    },
+    fields:["_id"],
+    _source:false,
+
+  })
+  return respone
+}
 
 async function searchfromElastic(
   _id:any,
-  indexName:string,
   elasticClient:Client
 ){
-  const did= await returnId(elasticClient)
   const getresult= await elasticClient.get({
     id:_id,
-    index: indexName,
+    index: postindex,
   })
-  devLogger.info(`The payload is ${getresult}`)
+  return getresult._source
 }
 
-export { savetoElastic,returnId,searchfromElastic };
+export { savetoElastic,returnId,searchfromElastic,returnid };

@@ -38,6 +38,24 @@ class Update {
 
     return updateResult;
   }
+  public async updateOperationusingFindone<T>(
+    key:string,
+    value:T,
+    updatedPayload:object,
+    model:any
+  ){
+    const updatedResult= await model.findOneAndUpdate(
+      {
+     [`${key}`]:value,
+      },
+      
+      {...updatedPayload},
+      {new:true},
+      {returnDocument:"after"}
+
+    )
+    return updatedResult
+  }
 }
 
 const getUpdateInstance = (): Update => {

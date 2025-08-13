@@ -36,20 +36,23 @@ import commentModel from "../database/mongodb/entities/comment.model";
 import { ILikeDislike } from "../interface/likeAndDisklike.interface";
 import { mappedStatus } from "../uitls/likeDislike.utils";
 import { DISLIKE, LIKE } from "../constant/likeDislike.constant";
-import { returnId, savetoElastic, searchfromElastic } from "../elasticSearch/elastic.repository";
+import { returnid, returnId, savetoElastic, searchfromElastic } from "../elasticSearch/elastic.repository";
 import { Client } from "@elastic/elasticsearch";
 import { elasticClient} from "../elasticSearch/connect";
+import { constants } from "buffer";
 
 async function uploadPostService(
   userId: string,
   payload: Partial<IPostPayload | any>
 ): Promise<IAPIResponse> {
   let postPayload = {} as any;
+
   const elasticclient = await elasticClient();
   const mongoCrudInstance = getMongoCrud();
   const languageInstances = getLanguageInstances();
   const selectQuery = await mongoCrudInstance.getSelect();
   const createQuery = await mongoCrudInstance.getCreate();
+  const updateQuery= await mongoCrudInstance.getUpdate()
 
   const userDocument = await selectQuery.findQuery("_id", userId, userModel);
 
@@ -93,19 +96,7 @@ async function uploadPostService(
     }
   }
 
-  const { name, title, body } = payload;
-  const payloadtoElastic = Object.freeze({
-    name: name,
-    title: title,
-    body: body,
-    tags: "tags" in payload ? payload["tags"] : [],
-    code: code,
-  });
-  const sendtoElastic = await savetoElastic(
-    payloadtoElastic,
-    elasticclient as unknown as Client
-  );
-
+  
   Object.assign(postPayload, {
     code: {
       sample: code["sample"],
@@ -113,9 +104,34 @@ async function uploadPostService(
     },
     postedBy: userId,
   });
-
+  
   const saveResult = await createQuery.createOperation(postPayload, postModel);
+  const mongoid= saveResult._id
 
+  const { name, title, body } = payload;
+  const payloadtoElastic = Object.freeze({
+    name: name,
+    title: title,
+    body: body,
+    mongo_id:mongoid,
+    tags: "tags" in payload ? payload["tags"] : [],
+    code: code,
+  });
+
+  const sendtoElastic = await savetoElastic(
+    payloadtoElastic,
+    elasticclient as unknown as Client
+  );
+  devLogger.info((`${JSON.stringify(sendtoElastic)}`))
+  const elasticId= sendtoElastic._id
+ 
+  const payloadwithElasticID={
+    elastic_id:elasticId
+  }
+  const elasticResult= await searchfromElastic(elasticId,elasticclient)
+  devLogger.info(`${JSON.stringify(elasticResult)}`)
+  const updatemongoTable= await updateQuery.updateOperationusingFindone("_id",mongoid,payloadwithElasticID, postModel)
+  devLogger.info(`${JSON.stringify(updatemongoTable)}`)
   return {
     data: excludeObjectKey(postPayload, ["postedBy", "status"]),
     message: "The Post Has Successfully Uploaded the Post",
