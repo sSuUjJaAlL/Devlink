@@ -11,6 +11,7 @@ async function createIndex(client: Client) {
     });
     if (indexExists) {
       devLogger.error("Index Already Exists");
+      return;
     }
     const createindex = await client.indices.create({
       index: postindex,
@@ -23,7 +24,7 @@ async function createIndex(client: Client) {
           name: { type: "text" },
           title: { type: "text" },
           body: { type: "text" },
-          mongo_id: {type:"text"},
+          mongo_id: { type: "text" },
           tags: {
             type: "nested",
             properties: {
@@ -31,6 +32,12 @@ async function createIndex(client: Client) {
                 type: "text",
               },
             },
+          },
+          like: {
+            type: "nested",
+          },
+          dislikes: {
+            type: "nested",
           },
           code: {
             properties: {
@@ -45,7 +52,7 @@ async function createIndex(client: Client) {
         },
       },
     });
-    const isacknowledge = await createindex.acknowledged;
+    const isacknowledge = createindex.acknowledged;
     if (isacknowledge) {
       devLogger.info("Index Created");
     }

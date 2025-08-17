@@ -6,6 +6,7 @@ import { elasticClient } from "./connect";
 import { IndexName } from "@elastic/elasticsearch/lib/api/types";
 import { response } from "express";
 import id from "zod/v4/locales/id.cjs";
+import it from "zod/v4/locales/it.cjs";
 const postindex = PostIndex;
 async function savetoElastic(
   payload: IPostElasticPayload,
@@ -17,63 +18,52 @@ async function savetoElastic(
       ...payload,
     },
   });
-  return saveResult
+  return saveResult;
 }
-async function returnId(
-  elasticClient:Client
-){
-  try{
-    const idarr: unknown[]=[]
-    const response= await elasticClient.search({
-      index:postindex,
-      body:{
-        query:{
-              match_all: {},
-     },
-  
+async function getElasticRecords(elasticClient: Client) {
+  try {
+    const response = await elasticClient.search({
+      index: postindex,
+      body: {
+        query: {
+          match_all: {},
+        },
       },
-    })
-  
-  const src= response.hits.hits;
-  src.forEach((hit)=> {
-    const source= hit._source
-    idarr.push(source)
-  })
-  return idarr
-  }
-  catch(err){
-    devLogger.error('Error while fetching the id')
+    });
 
+    const hitsArray =
+      Array.isArray(response.hits.hits) && response.hits.hits.length > 0
+        ? response.hits.hits
+        : [];
+    return hitsArray.map((item) => {
+      return {
+        source: item._source,
+      };
+    });
+  } catch (err) {
+    devLogger.error("Error while fetching the id");
   }
 }
 
-async function returnid(
-  elasticClient:Client,
-  title:string
-){
-  const respone= elasticClient.search({
-    query:{
-      match:{
-        title:title
-
-      }
+async function returnid(elasticClient: Client, title: string) {
+  const respone = elasticClient.search({
+    query: {
+      match: {
+        title: title,
+      },
     },
-    fields:["_id"],
-    _source:false,
-
-  })
-  return respone
+    fields: ["_id"],
+    _source: false,
+  });
+  return respone;
 }
 
-async function searchfromElastic(
-  _id:any,
-  elasticClient:Client
-){
-  const getresult= await elasticClient.get({
-    id:_id,
+async function searchfromElastic(_id: any, elasticClient: Client) {
+  const getresult = await elasticClient.get({
+    id: _id,
     index: postindex,
-  })
-  return getresult._source
+  });
+  return getresult._source;
 }
 
-export { savetoElastic,returnId,searchfromElastic,returnid };
+export { savetoElastic, getElasticRecords, searchfromElastic, returnid };

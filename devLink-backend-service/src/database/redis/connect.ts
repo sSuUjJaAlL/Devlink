@@ -8,7 +8,6 @@ const redisInstance = new Redis({
 
 async function connectRedis(): Promise<boolean> {
   return new Promise(async (resolve, reject) => {
-    await redisInstance.flushall();
     const redisResponse: "PONG" = await redisInstance.ping();
     resolve(
       typeof redisResponse === "string" && redisResponse.includes("PONG")

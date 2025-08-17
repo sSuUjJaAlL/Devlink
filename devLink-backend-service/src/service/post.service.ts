@@ -36,10 +36,15 @@ import commentModel from "../database/mongodb/entities/comment.model";
 import { ILikeDislike } from "../interface/likeAndDisklike.interface";
 import { mappedStatus } from "../uitls/likeDislike.utils";
 import { DISLIKE, LIKE } from "../constant/likeDislike.constant";
-import { returnid, returnId, savetoElastic, searchfromElastic } from "../elasticSearch/elastic.repository";
+import {
+  getElasticRecords,
+  savetoElastic,
+  searchfromElastic,
+} from "../elasticSearch/elastic.repository";
 import { Client } from "@elastic/elasticsearch";
-import { elasticClient} from "../elasticSearch/connect";
+import { elasticClient } from "../elasticSearch/connect";
 import { constants } from "buffer";
+import de from "zod/v4/locales/de.cjs";
 
 async function uploadPostService(
   userId: string,
@@ -52,7 +57,7 @@ async function uploadPostService(
   const languageInstances = getLanguageInstances();
   const selectQuery = await mongoCrudInstance.getSelect();
   const createQuery = await mongoCrudInstance.getCreate();
-  const updateQuery= await mongoCrudInstance.getUpdate()
+  const updateQuery = await mongoCrudInstance.getUpdate();
 
   const userDocument = await selectQuery.findQuery("_id", userId, userModel);
 
@@ -90,13 +95,16 @@ async function uploadPostService(
       getObjectValue(code, "sample")
     );
 
+  if ("language" in code) {
+    code["language"] = mapModelResponse(generateIdentifiedLanguage as string);
+  }
+
   for (const item of BodyPayload) {
     if (!Object.keys(postPayload).includes(item)) {
       postPayload[item] = payload[item];
     }
   }
 
-  
   Object.assign(postPayload, {
     code: {
       sample: code["sample"],
@@ -104,34 +112,41 @@ async function uploadPostService(
     },
     postedBy: userId,
   });
-  
+
   const saveResult = await createQuery.createOperation(postPayload, postModel);
-  const mongoid= saveResult._id
+  const mongoid = saveResult._id;
 
   const { name, title, body } = payload;
   const payloadtoElastic = Object.freeze({
     name: name,
     title: title,
     body: body,
-    mongo_id:mongoid,
+    mongo_id: mongoid,
     tags: "tags" in payload ? payload["tags"] : [],
     code: code,
+    like: [],
+    dislikes: [],
   });
 
   const sendtoElastic = await savetoElastic(
     payloadtoElastic,
     elasticclient as unknown as Client
   );
-  devLogger.info((`${JSON.stringify(sendtoElastic)}`))
-  const elasticId= sendtoElastic._id
- 
-  const payloadwithElasticID={
-    elastic_id:elasticId
-  }
-  const elasticResult= await searchfromElastic(elasticId,elasticclient)
-  devLogger.info(`${JSON.stringify(elasticResult)}`)
-  const updatemongoTable= await updateQuery.updateOperationusingFindone("_id",mongoid,payloadwithElasticID, postModel)
-  devLogger.info(`${JSON.stringify(updatemongoTable)}`)
+  devLogger.info(`${JSON.stringify(sendtoElastic)}`);
+  const elasticId = sendtoElastic._id;
+
+  const payloadwithElasticID = {
+    elastic_id: elasticId,
+  };
+  const elasticResult = await searchfromElastic(elasticId, elasticclient);
+  devLogger.info(`${JSON.stringify(elasticResult)}`);
+  const updatemongoTable = await updateQuery.updateOperationusingFindone(
+    "_id",
+    mongoid,
+    payloadwithElasticID,
+    postModel
+  );
+  devLogger.info(`${JSON.stringify(updatemongoTable)}`);
   return {
     data: excludeObjectKey(postPayload, ["postedBy", "status"]),
     message: "The Post Has Successfully Uploaded the Post",
@@ -139,6 +154,7 @@ async function uploadPostService(
 }
 
 async function getAllPostService(userId: string): Promise<IAPIResponse> {
+  const postHashMap: Map<string, string> = new Map();
   const mongoCrudInstances = getMongoCrud();
   const redisCrudInstances = getRedisBase();
   const redisInstance = getRedisInstance();
@@ -147,79 +163,63 @@ async function getAllPostService(userId: string): Promise<IAPIResponse> {
   const selectQuery = await mongoCrudInstances.getSelect();
   const getSetCommand = await redisCrudInstances.getSet();
 
-  const client = await elasticClient() 
+  const client = await elasticClient();
 
-  
   const redisKey = await generateAllPostKey(userId);
-  const elasticrediKey = await generateAllPostKeyElastic(userId);
 
   const redisKeyStatus = await isRedisKeyExists(
     redisClient as Redis,
     redisKey as string
   );
 
-  const elasticRedisKeystatus= await isRedisKeyExists(
-    redisClient as Redis,
-    elasticrediKey as string
-  )
-
-  if (redisKeyStatus && elasticRedisKeystatus) {
+  if (redisKeyStatus) {
     devLogger.info(`Redis Cache Hit....`);
 
     const redisResponse = await getSetCommand.getCommand(
       redisClient as Redis,
       redisKey as string
     );
-    const elasticredisResponse = await getSetCommand.getCommand(
-      redisClient as Redis,
-      elasticrediKey as string
-    );
-
-    const elasticPayload={
-    redisResult:JSON.parse(redisResponse as any),
-    elasticredisResult: JSON.parse(elasticredisResponse as any)
-  }
 
     return {
-      data: elasticPayload,
+      data: redisResponse ? JSON.parse(redisResponse) : [],
       message: "The Response Fetches From the Redis ",
     };
   }
-  
-
-
 
   devLogger.info(`Redis Cache Miss`);
 
+  const payload = {} as any;
   const allDatabaseResult = await selectQuery.findAll(postModel, "postedBy");
+  const mappedResult = allPostMapper(allDatabaseResult).filter(Boolean);
+  if (!("mongoRecord" in payload)) {
+    payload["mongoRecord"] = mappedResult;
+  }
 
-  const mappedResult = allPostMapper(allDatabaseResult);
+  const isKeyExists = postHashMap.has(userId);
+  if (!isKeyExists) {
+    postHashMap.set(userId, "");
+  }
 
-  const elasticresult= await returnId(client);
+  const elasticresult = await getElasticRecords(client as Client);
+  if (!("elasticRecord" in payload)) {
+    Object.assign(payload, { elasticRecord: elasticresult });
+  }
 
-  const saveResponseElastic = await getSetCommand.setCommand(
-    redisClient as Redis,
-    elasticrediKey,
-    JSON.stringify(elasticresult)
-  );
-
+  postHashMap.set(userId, JSON.stringify(payload));
 
   const saveResponse = await getSetCommand.setCommand(
     redisClient as Redis,
     redisKey,
-    JSON.stringify(mappedResult)
+    postHashMap.get(userId) as string
   );
 
-  if (saveResponse && saveResponseElastic) {
+  if (saveResponse) {
     devLogger.info(
-      `Payload ${JSON.stringify(saveResponse && saveResponseElastic)} Saved on the Redis`
+      `Payload ${JSON.stringify(saveResponse)} Saved on the Redis`
     );
   }
-
   return {
-    data: mappedResult.filter(
-      (data) => typeof data === "string" && data.trim().length > 0
-    ),
+    data: JSON.parse(postHashMap.get(userId) as string),
     message: "The Response From the MongoDB MongoDB",
   };
 }
